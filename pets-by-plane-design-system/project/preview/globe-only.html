@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Pets By Plane</title>
+<link rel="preconnect" href="https://api.fontshare.com"/>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@500,700&display=swap"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=Caveat:wght@500&display=swap"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%;
+    background: #f1efe8;
+    overflow: hidden;
+    font-family: "Satoshi", system-ui, sans-serif;
+  }
+
+  /* ── full-screen globe stage ── */
+  #stage {
+    position: fixed; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+
+  #globe-wrap {
+    position: relative;
+    width: min(92vmin, 820px);
+    height: min(92vmin, 820px);
+    cursor: grab;
+    flex-shrink: 0;
+  }
+  #globe-wrap:active { cursor: grabbing; }
+  #globe-wrap canvas { width: 100%; height: 100%; display: block; }
+
+  /* ── plane overlay ── */
+  .plane-el {
+    position: absolute;
+    pointer-events: none;
+    width: 120px;
+    height: 52px;
+    transform-origin: 30px 26px; /* rotate around nose */
+    opacity: 0;
+    transition: opacity .4s ease;
+    will-change: transform;
+  }
+  .plane-el.visible { opacity: 1; }
+
+  /* ── journey label — bottom center ── */
+  #journey-bar {
+    position: fixed;
+    bottom: 40px;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(255,255,255,0.92);
+    border: 1.5px solid rgba(63,46,32,0.10);
+    border-radius: 999px;
+    padding: 12px 22px 12px 14px;
+    box-shadow: 0 8px 32px -12px rgba(63,46,32,0.22);
+    backdrop-filter: blur(8px);
+    transition: opacity .5s ease;
+  }
+  #journey-bar .pulse {
+    width: 9px; height: 9px; border-radius: 999px;
+    background: #22c55e;
+    box-shadow: 0 0 0 4px rgba(34,197,94,0.2);
+    animation: pulse 1.8s infinite;
+    flex-shrink: 0;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 4px rgba(34,197,94,0.2); }
+    50%      { box-shadow: 0 0 0 8px rgba(34,197,94,0.04); }
+  }
+  #journey-bar .jtext {
+    font-size: 15px;
+    font-weight: 600;
+    color: #3f2e20;
+    white-space: nowrap;
+  }
+  #journey-bar .jtext b { color: #181817; }
+  #journey-bar .route {
+    display: inline-flex; align-items: center; gap: 6px;
+    color: #e65334; font-weight: 700;
+  }
+
+  /* ── drag hint ── */
+  #hint {
+    position: fixed;
+    right: 28px; bottom: 28px;
+    font-size: 12px; font-weight: 600;
+    color: #6f6458;
+    display: flex; align-items: center; gap: 7px;
+    background: rgba(255,255,255,0.7);
+    padding: 7px 14px; border-radius: 999px;
+    backdrop-filter: blur(4px);
+    pointer-events: none;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── subtle logo top-left ── */
+  #logo {
+    position: fixed; top: 28px; left: 36px;
+    font-family: "Bricolage Grotesque", Georgia, serif;
+    font-weight: 800; font-size: 22px;
+    color: #3f2e20;
+    letter-spacing: -0.02em;
+    display: flex; align-items: center; gap: 7px;
+    pointer-events: none;
+  }
+  #logo span { color: #e65334; }
+</style>
+</head>
+<body>
+<div id="logo">pets<span>by</span>plane</div>
+
+<div id="stage">
+  <div id="globe-wrap">
+    <canvas id="globe"></canvas>
+    <!-- planes injected here by JS -->
+  </div>
+</div>
+
+<div id="journey-bar">
+  <span class="pulse"></span>
+  <span class="jtext" id="jtext">Loading…</span>
+</div>
+
+<div id="hint">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none"
+       stroke="#6f6458" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M9 4v6m0 0L6 7m3 3 3-3"/>
+  </svg>
+  drag to spin
+</div>
+
+<script type="module">
+import * as THREE from "https://unpkg.com/three@0.160.0/build/three.module.js";
+
+// ─────────────────────────────────────────────────────────────────
+// Data
+// ─────────────────────────────────────────────────────────────────
+const CITIES = [
+  ["London",        51.5074,  -0.1278,  "UK"],
+  ["New York",      40.7128,  -74.006,  "USA"],
+  ["Los Angeles",   34.0522, -118.2437, "USA"],
+  ["Dubai",         25.2048,   55.2708, "UAE"],
+  ["Sydney",       -33.8688,  151.2093, "Australia"],
+  ["Singapore",      1.3521,  103.8198, "Singapore"],
+  ["Tokyo",         35.6762,  139.6503, "Japan"],
+  ["Toronto",       43.6532,  -79.3832, "Canada"],
+  ["Paris",         48.8566,    2.3522, "France"],
+  ["Madrid",        40.4168,   -3.7038, "Spain"],
+  ["Johannesburg", -26.2041,   28.0473, "South Africa"],
+  ["Mumbai",        19.0760,   72.8777, "India"],
+  ["Auckland",     -36.8485,  174.7633, "New Zealand"],
+  ["Hong Kong",     22.3193,  114.1694, "Hong Kong"],
+];
+const BY_NAME = Object.fromEntries(CITIES.map(c => [c[0], { lat: c[1], lon: c[2] }]));
+
+const ABBR = {
+  "London":"UK","New York":"USA","Los Angeles":"USA","Dubai":"UAE",
+  "Sydney":"Australia","Singapore":"Singapore","Tokyo":"Japan","Toronto":"Canada",
+  "Paris":"France","Madrid":"Spain","Johannesburg":"South Africa",
+  "Mumbai":"India","Auckland":"New Zealand","Hong Kong":"Hong Kong",
+};
+
+const JOURNEYS = [
+  { name:"George",  pet:"dog",     from:"London",       to:"New York",     animal:"dog"  },
+  { name:"Amelia",  pet:"cat",     from:"London",       to:"Dubai",        animal:"cat"  },
+  { name:"Noah",    pet:"retriever",from:"Madrid",      to:"Toronto",      animal:"dog"  },
+  { name:"Priya",   pet:"two cats",from:"Mumbai",       to:"Singapore",    animal:"cat"  },
+  { name:"Thomas",  pet:"labrador",from:"Paris",        to:"Sydney",       animal:"dog"  },
+  { name:"Sofia",   pet:"beagle",  from:"London",       to:"Los Angeles",  animal:"dog"  },
+  { name:"Mia",     pet:"Persian", from:"London",       to:"Tokyo",        animal:"cat"  },
+  { name:"Oliver",  pet:"spaniel", from:"London",       to:"Hong Kong",    animal:"dog"  },
+  { name:"Chloe",   pet:"cat",     from:"Johannesburg", to:"Auckland",     animal:"cat"  },
+  { name:"Lucas",   pet:"border collie",from:"Madrid",  to:"New York",     animal:"dog"  },
+];
+
+// ─────────────────────────────────────────────────────────────────
+// Plane SVG factory — hand-drawn sketch style
+// animal: "dog" (mint tones) | "cat" (periwinkle tones)
+// ─────────────────────────────────────────────────────────────────
+function makePlaneSVG(animal) {
+  const windowFill = animal === "dog" ? "#caeae6" : "#c4d0e8";
+  const petStroke  = animal === "dog" ? "#2d8c7e" : "#3a5fa0";
+  const petFill    = animal === "dog" ? "#caeae6" : "#c4d0e8";
+
+  // Dog face in porthole: fluffy head, floppy ears, dot eyes, nose
+  const dogFace = `
+    <ellipse cx="52" cy="22" rx="8.5" ry="7" fill="${windowFill}" stroke="#3f2e20" stroke-width="1.1"/>
+    <!-- head -->
+    <ellipse cx="52" cy="21" rx="5" ry="4.5" fill="${windowFill}" stroke="${petStroke}" stroke-width="1.1"/>
+    <!-- left ear -->
+    <path d="M47.5 19 Q45 15 47 18" fill="${petFill}" stroke="${petStroke}" stroke-width="1" stroke-linecap="round"/>
+    <!-- right ear -->
+    <path d="M56.5 19 Q59 15 57 18" fill="${petFill}" stroke="${petStroke}" stroke-width="1" stroke-linecap="round"/>
+    <!-- eyes -->
+    <circle cx="50.2" cy="20" r="0.9" fill="${petStroke}"/>
+    <circle cx="53.8" cy="20" r="0.9" fill="${petStroke}"/>
+    <!-- nose -->
+    <ellipse cx="52" cy="22.4" rx="1.3" ry="0.9" fill="${petStroke}"/>
+    <!-- smile -->
+    <path d="M50.2 23.5 Q52 25 53.8 23.5" fill="none" stroke="${petStroke}" stroke-width="0.9" stroke-linecap="round"/>
+  `;
+
+  // Cat face: pointed ears, slit eyes, whiskers
+  const catFace = `
+    <ellipse cx="52" cy="22" rx="8.5" ry="7" fill="${windowFill}" stroke="#3f2e20" stroke-width="1.1"/>
+    <!-- head -->
+    <ellipse cx="52" cy="22" rx="5" ry="4.5" fill="${windowFill}" stroke="${petStroke}" stroke-width="1.1"/>
+    <!-- left ear -->
+    <path d="M47.5 19.5 L46 15.5 L50 18.5Z" fill="${petFill}" stroke="${petStroke}" stroke-width="1" stroke-linejoin="round"/>
+    <!-- right ear -->
+    <path d="M56.5 19.5 L58 15.5 L54 18.5Z" fill="${petFill}" stroke="${petStroke}" stroke-width="1" stroke-linejoin="round"/>
+    <!-- eyes (almond) -->
+    <path d="M49 20.5 Q50.2 19.5 51.4 20.5 Q50.2 21.2 49 20.5Z" fill="${petStroke}"/>
+    <path d="M52.6 20.5 Q53.8 19.5 55 20.5 Q53.8 21.2 52.6 20.5Z" fill="${petStroke}"/>
+    <!-- nose -->
+    <path d="M51.2 22.5 L52 23.2 L52.8 22.5 L52 22Z" fill="${petStroke}"/>
+    <!-- whiskers -->
+    <path d="M47 22 L50 22.5" stroke="${petStroke}" stroke-width="0.7" stroke-linecap="round"/>
+    <path d="M47 23 L50 23.2" stroke="${petStroke}" stroke-width="0.7" stroke-linecap="round"/>
+    <path d="M57 22 L54 22.5" stroke="${petStroke}" stroke-width="0.7" stroke-linecap="round"/>
+    <path d="M57 23 L54 23.2" stroke="${petStroke}" stroke-width="0.7" stroke-linecap="round"/>
+  `;
+
+  const face = animal === "dog" ? dogFace : catFace;
+
+  // Plane body — sketchy, warm, hand-drawn feel. Points right.
+  return `
+  <svg xmlns="http://www.w3.org/2000/svg" width="120" height="52" viewBox="0 0 120 52">
+    <g opacity="0.97">
+      <!-- main body -->
+      <path d="M10 26 Q14 16 34 17 L82 17 Q96 18.5 100 26 Q96 33.5 82 35 L34 35 Q14 36 10 26Z"
+            fill="#f6f3ec" stroke="#3f2e20" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- cockpit -->
+      <path d="M82 19 Q97 21.5 100 26 Q97 30.5 82 33"
+            fill="#e8f5f3" stroke="#3f2e20" stroke-width="1.3" stroke-linecap="round"/>
+      <!-- cockpit tint -->
+      <path d="M83 21 Q93 23.5 95 26 Q93 28.5 83 31" fill="#caeae6" stroke="none" opacity="0.5"/>
+
+      <!-- main wing -->
+      <path d="M44 35 L36 52 L60 52 L62 35" fill="#ede9e0" stroke="#3f2e20" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- wing sketch line -->
+      <path d="M46 35 L40 50" stroke="#6f6458" stroke-width="0.7" stroke-linecap="round" opacity="0.5"/>
+
+      <!-- tail horizontal -->
+      <path d="M18 24 L10 12 L26 19" fill="#ede9e0" stroke="#3f2e20" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+      <!-- tail vertical -->
+      <path d="M18 28 L10 40 L26 33" fill="#ede9e0" stroke="#3f2e20" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+
+      <!-- engine pod -->
+      <path d="M55 35 Q60 38 65 35 Q60 37.5 55 35Z" fill="#ddd8ce" stroke="#3f2e20" stroke-width="1"/>
+      <rect x="53" y="35" width="14" height="5" rx="2.5" fill="#ddd8ce" stroke="#3f2e20" stroke-width="1"/>
+
+      <!-- porthole window with pet -->
+      ${face}
+
+      <!-- small second window -->
+      <ellipse cx="35" cy="22" rx="4.5" ry="3.8" fill="#e8f5f3" stroke="#3f2e20" stroke-width="1"/>
+      <!-- tiny lines on body -->
+      <path d="M24 22 Q28 21 32 22" stroke="#6f6458" stroke-width="0.6" stroke-linecap="round" opacity="0.4"/>
+      <path d="M66 22 Q70 21 74 22" stroke="#6f6458" stroke-width="0.6" stroke-linecap="round" opacity="0.4"/>
+      <path d="M66 30 Q70 31 74 30" stroke="#6f6458" stroke-width="0.6" stroke-linecap="round" opacity="0.4"/>
+    </g>
+  </svg>`;
+}
+
+// ─────────────────────────────────────────────────────────────────
+// THREE.js setup
+// ─────────────────────────────────────────────────────────────────
+const canvas  = document.getElementById("globe");
+const wrap    = document.getElementById("globe-wrap");
+const R       = 1;
+
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+const scene  = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
+camera.position.z = 3.5;
+
+const root = new THREE.Group();
+scene.add(root);
+
+// paper sphere
+root.add(new THREE.Mesh(
+  new THREE.SphereGeometry(R * 0.986, 48, 48),
+  new THREE.MeshBasicMaterial({ color: 0xf6f3ec, transparent: true, opacity: 0.97 })
+));
+
+// graticule
+const gMat = new THREE.LineBasicMaterial({ color: 0x3f2e20, transparent: true, opacity: 0.09 });
+for (let lon = -180; lon < 180; lon += 15) {
+  const pts = []; for (let lat = -90; lat <= 90; lat += 2) pts.push(ll2v(lat, lon, 1.001));
+  root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gMat));
+}
+for (let lat = -75; lat <= 75; lat += 15) {
+  const pts = []; for (let lon = -180; lon <= 180; lon += 2) pts.push(ll2v(lat, lon, 1.001));
+  root.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), gMat));
+}
+
+// countries
+(async () => {
+  const topo = await fetch("https://unpkg.com/world-atlas@2.0.2/countries-110m.json").then(r=>r.json());
+  await loadScript("https://unpkg.com/topojson-client@3/dist/topojson-client.min.js");
+  const features = topojson.feature(topo, topo.objects.countries).features;
+
+  for (const [rr, op, col, jit] of [
+    [1.002, 0.85, 0x3f2e20, 0],
+    [1.004, 0.26, 0x6f6458, 0.003],
+  ]) {
+    const pos = [];
+    for (const f of features) {
+      if (!f.geometry) continue;
+      const rings = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.coordinates;
+      for (const poly of rings) for (const ring of poly)
+        for (let i = 0; i < ring.length - 1; i++) {
+          const v1 = ll2v(ring[i][1], ring[i][0], rr);
+          const v2 = ll2v(ring[i+1][1], ring[i+1][0], rr);
+          if (jit) { v1.x += (Math.random()-.5)*jit; v2.x += (Math.random()-.5)*jit; }
+          pos.push(v1.x,v1.y,v1.z, v2.x,v2.y,v2.z);
+        }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+    root.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: col, transparent: true, opacity: op })));
+  }
+})();
+
+// city dots
+const dotMat  = new THREE.MeshBasicMaterial({ color: 0xe65334 });
+const haloMat = new THREE.MeshBasicMaterial({ color: 0xe65334, transparent: true, opacity: 0.2 });
+for (const [,lat,lon] of CITIES) {
+  const p = ll2v(lat, lon, 1.012);
+  const d = new THREE.Mesh(new THREE.SphereGeometry(0.011, 10, 10), dotMat); d.position.copy(p); root.add(d);
+  const h = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 10), haloMat); h.position.copy(p); root.add(h);
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Arc + plane system
+// ─────────────────────────────────────────────────────────────────
+const arcGroup = new THREE.Group(); root.add(arcGroup);
+const activeArcs = [];
+const planeEls = []; // pool of 3 plane HTML elements
+
+// pre-create plane elements (pool of 3)
+for (let i = 0; i < 3; i++) {
+  const el = document.createElement("div");
+  el.className = "plane-el";
+  el.innerHTML = makePlaneSVG("dog");
+  wrap.appendChild(el);
+  planeEls.push({ el, arcIdx: null });
+}
+
+function spawnArc(from, to, animal) {
+  const a = BY_NAME[from], b = BY_NAME[to]; if (!a || !b) return;
+  const pts = gcArc(ll2v(a.lat, a.lon), ll2v(b.lat, b.lon), 100, 0.24);
+
+  // trail
+  const trail = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints(pts),
+    new THREE.LineDashedMaterial({ color: 0xe65334, transparent: true, opacity: 0.4, dashSize: 0.035, gapSize: 0.02 })
+  );
+  trail.computeLineDistances();
+  arcGroup.add(trail);
+
+  // comet line
+  const comet = new THREE.Line(
+    new THREE.BufferGeometry(),
+    new THREE.LineBasicMaterial({ color: 0xe65334, transparent: true, opacity: 0.85, linewidth: 2 })
+  );
+  arcGroup.add(comet);
+
+  // get a free plane element
+  const slot = planeEls.find(p => p.arcIdx === null) || planeEls[0];
+  slot.el.innerHTML = makePlaneSVG(animal);
+  slot.el.classList.remove("visible");
+
+  const arc = { pts, trail, comet, planeSlot: slot, start: performance.now(), dur: 4200 + Math.random()*1400, animal };
+  slot.arcIdx = activeArcs.length;
+  activeArcs.push(arc);
+}
+
+function updateArcs(now) {
+  for (let i = activeArcs.length - 1; i >= 0; i--) {
+    const a = activeArcs[i];
+    const t = (now - a.start) / a.dur;
+
+    if (t >= 1.12) {
+      arcGroup.remove(a.trail, a.comet);
+      a.trail.geometry.dispose(); a.comet.geometry.dispose();
+      a.planeSlot.el.classList.remove("visible");
+      a.planeSlot.arcIdx = null;
+      activeArcs.splice(i, 1);
+      continue;
+    }
+
+    const tc = Math.max(0, Math.min(1, t));
+    const headIdx = Math.min(Math.floor(tc * (a.pts.length - 1)), a.pts.length - 1);
+    const tailIdx = Math.max(0, headIdx - 16);
+
+    // comet
+    const slice = a.pts.slice(tailIdx, headIdx + 1);
+    a.comet.geometry.setFromPoints(slice);
+    a.comet.material.opacity = Math.min(1, t * 4) * Math.min(1, (1.1 - t) * 5);
+    a.trail.material.opacity = 0.38 * Math.min(1, t * 2.5) * Math.min(1, (1.12 - t) * 4);
+
+    // project plane to screen
+    const head3 = a.pts[headIdx];
+    const prev3 = a.pts[Math.max(0, headIdx - 1)];
+    const { x: hx, y: hy, vis: hVis } = project3D(head3);
+    const { x: px, y: py } = project3D(prev3);
+
+    const el = a.planeSlot.el;
+    if (hVis && tc > 0.01 && tc < 0.99) {
+      el.classList.add("visible");
+      const angle = Math.atan2(hy - py, hx - px);
+      const flip = Math.cos(angle) < 0 ? "scaleY(-1)" : ""; // flip vertically if flying left
+      el.style.left = (hx - 30) + "px";
+      el.style.top  = (hy - 26) + "px";
+      el.style.transform = `rotate(${angle}rad) ${flip}`;
+    } else {
+      el.classList.remove("visible");
+    }
+  }
+}
+
+function project3D(v3) {
+  const v = v3.clone().applyMatrix4(root.matrixWorld).project(camera);
+  const rect = wrap.getBoundingClientRect();
+  return {
+    x: (v.x * .5 + .5) * rect.width,
+    y: (-.5 * v.y + .5) * rect.height,
+    vis: v.z < 1.0,
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────
+// Drag / auto-rotate
+// ─────────────────────────────────────────────────────────────────
+const rot    = { x: 0.22, y: -0.55 };
+const target = { x: rot.x, y: rot.y };
+let auto = true, down = false, lx = 0, ly = 0;
+
+wrap.addEventListener("pointerdown", e => {
+  down = true; auto = false;
+  lx = e.clientX; ly = e.clientY;
+  wrap.setPointerCapture(e.pointerId);
+});
+wrap.addEventListener("pointerup",     () => { down = false; setTimeout(() => auto = true, 2800); });
+wrap.addEventListener("pointercancel", () => { down = false; auto = true; });
+wrap.addEventListener("pointermove", e => {
+  if (!down) return;
+  target.y += (e.clientX - lx) * 0.005;
+  target.x += (e.clientY - ly) * 0.005;
+  target.x = Math.max(-1.1, Math.min(1.1, target.x));
+  lx = e.clientX; ly = e.clientY;
+});
+
+// ─────────────────────────────────────────────────────────────────
+// Resize
+// ─────────────────────────────────────────────────────────────────
+function resize() {
+  const r = wrap.getBoundingClientRect();
+  renderer.setSize(r.width, r.height, false);
+  camera.aspect = r.width / r.height;
+  camera.updateProjectionMatrix();
+}
+window.addEventListener("resize", resize); resize();
+
+// ─────────────────────────────────────────────────────────────────
+// Journey ticker + arc spawner
+// ─────────────────────────────────────────────────────────────────
+let jIdx = 0;
+const jtextEl = document.getElementById("jtext");
+const barEl   = document.getElementById("journey-bar");
+
+function nextJourney() {
+  const j = JOURNEYS[jIdx];
+  jIdx = (jIdx + 1) % JOURNEYS.length;
+
+  // fade out
+  barEl.style.opacity = "0";
+  setTimeout(() => {
+    jtextEl.innerHTML = `<b>${j.name}</b> is flying their ${j.pet} &nbsp;<span class="route">${ABBR[j.from]}<svg width="16" height="10" viewBox="0 0 20 12" fill="none" style="vertical-align:middle"><path d="M1 6L17 6M12 1L17 6L12 11" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>${ABBR[j.to]}</span>`;
+    barEl.style.opacity = "1";
+  }, 400);
+
+  spawnArc(j.from, j.to, j.animal);
+
+  // ease globe toward midpoint
+  const a = BY_NAME[j.from], b = BY_NAME[j.to];
+  if (a && b) {
+    const mid = ll2v(a.lat, a.lon).add(ll2v(b.lat, b.lon)).multiplyScalar(.5).normalize();
+    target.y = -Math.atan2(mid.z, -mid.x) - Math.PI;
+    target.x = Math.asin(mid.y) * 0.5;
+    auto = false; setTimeout(() => auto = true, 3200);
+  }
+}
+
+barEl.style.transition = "opacity 0.5s ease";
+nextJourney();
+setInterval(nextJourney, 4800);
+
+// ─────────────────────────────────────────────────────────────────
+// Render loop
+// ─────────────────────────────────────────────────────────────────
+function tick() {
+  if (auto) target.y += 0.0012;
+  rot.x += (target.x - rot.x) * 0.10;
+  rot.y += (target.y - rot.y) * 0.10;
+  root.rotation.x = rot.x;
+  root.rotation.y = rot.y;
+  root.updateMatrixWorld();
+  updateArcs(performance.now());
+  renderer.render(scene, camera);
+  requestAnimationFrame(tick);
+}
+tick();
+
+// ─────────────────────────────────────────────────────────────────
+// Helpers
+// ─────────────────────────────────────────────────────────────────
+function ll2v(lat, lon, r = R) {
+  const phi   = (90 - lat) * Math.PI / 180;
+  const theta = (lon + 180) * Math.PI / 180;
+  return new THREE.Vector3(
+    -r * Math.sin(phi) * Math.cos(theta),
+     r * Math.cos(phi),
+     r * Math.sin(phi) * Math.sin(theta)
+  );
+}
+
+function gcArc(a, b, steps = 100, lift = 0.22) {
+  const A = a.clone().normalize(), B = b.clone().normalize();
+  const om = Math.acos(Math.max(-1, Math.min(1, A.dot(B))));
+  const sO = Math.sin(om);
+  const pts = [];
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    let p = sO < 1e-6
+      ? A.clone().lerp(B, t)
+      : A.clone().multiplyScalar(Math.sin((1-t)*om)/sO)
+          .add(B.clone().multiplyScalar(Math.sin(t*om)/sO));
+    p.multiplyScalar(1 + Math.sin(t * Math.PI) * lift * Math.max(0.4, om / Math.PI));
+    pts.push(p);
+  }
+  return pts;
+}
+
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = res; s.onerror = rej;
+    document.head.appendChild(s);
+  });
+}
+</script>
+</body>
+</html>

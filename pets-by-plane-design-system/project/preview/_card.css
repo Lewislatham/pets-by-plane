@@ -1,0 +1,18 @@
+/* Shared base for all preview cards */
+@import url('../colors_and_type.css');
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+body {
+  background: var(--pbp-cream);
+  color: var(--pbp-ink-brown-2);
+  font-family: var(--pbp-font-body);
+  font-size: 14px;
+  line-height: 1.4;
+  padding: 18px 22px;
+  min-height: 0;
+}
+.row { display: flex; gap: 14px; align-items: stretch; flex-wrap: wrap; }
+.col { display: flex; flex-direction: column; gap: 6px; }
+.label { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 700; color: var(--pbp-ink-mid); }
+.note  { font-size: 11px; color: var(--pbp-ink-mid); }
+.value { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--pbp-ink-mid); }

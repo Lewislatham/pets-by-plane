@@ -1,0 +1,195 @@
+/* ==========================================================================
+   Pets By Plane — Colors & Type
+   Tokens pulled from the Country Profile Figma (/Page-2/Country-Profile).
+   ========================================================================== */
+
+/* ---------- Fonts ---------- */
+/* Satoshi (body) — via Fontshare */
+@import url('https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap');
+/* Bricolage Grotesque — Google Fonts, substitute for "Youth Trial" (original
+   not available on Google/Fontshare). Flagged in README — request the real
+   Youth Trial font files to replace. */
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&display=swap');
+/* Caveat — handwritten accents */
+@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;500;600&display=swap');
+
+:root {
+  /* ----------------------------------------------------------------
+     COLORS
+     ---------------------------------------------------------------- */
+
+  /* Surfaces — warm, paper-y neutrals */
+  --pbp-cream:        rgb(241, 239, 232);  /* primary page background */
+  --pbp-cream-2:      rgb(231, 231, 227);  /* secondary band / cards on cream */
+  --pbp-paper:        rgb(246, 243, 236);  /* lighter cream */
+  --pbp-white:        rgb(255, 255, 255);
+
+  /* Ink — warm brown/black */
+  --pbp-ink:          rgb(24, 24, 23);     /* display headlines */
+  --pbp-ink-brown:    rgb(63, 46, 32);     /* most brand brown (fills) */
+  --pbp-ink-brown-2:  rgb(64, 46, 31);     /* body brown (text) */
+  --pbp-ink-mid:      rgb(100, 83, 69);    /* secondary / supporting copy */
+  --pbp-ink-soft:     rgb(111, 100, 88);   /* captions / reviews */
+
+  /* Primary action — warm ochre yellow */
+  --pbp-yellow:       rgb(245, 206, 124);  /* buttons, FAQ pills, highlights */
+  --pbp-yellow-deep:  rgb(246, 188, 9);    /* star rating / emphasis */
+  --pbp-yellow-soft:  rgb(255, 212, 156);  /* icon tints */
+
+  /* Brand orange — the logo + accent color */
+  --pbp-orange:       rgb(230, 83, 52);    /* pets-by-plane wordmark */
+  --pbp-orange-line:  rgb(249, 67, 33);    /* process connector lines */
+
+  /* Illustration support tones — used as background swatches behind
+     hand-drawn pet illustrations. Keep these for swatch backgrounds only. */
+  --pbp-peach:        rgb(248, 184, 176);  /* dog illustrations */
+  --pbp-mint:         rgb(202, 234, 230);  /* hero window bg */
+  --pbp-periwinkle:   rgb(152, 173, 214);  /* cat / tab header */
+  --pbp-periwinkle-2: rgb(155, 175, 214);
+
+  /* Neutral chips */
+  --pbp-stone:        rgb(214, 214, 214);  /* disabled / icon fills */
+
+  /* Utility */
+  --pbp-shadow:       rgba(0, 0, 0, 0.25);
+
+  /* ----------------------------------------------------------------
+     TYPE — families + scale
+     ---------------------------------------------------------------- */
+
+  --pbp-font-display: "Bricolage Grotesque", "Youth Trial",
+                      ui-serif, Georgia, serif;         /* headlines (substitute) */
+  --pbp-font-body:    "Satoshi", ui-sans-serif,
+                      system-ui, -apple-system, "Segoe UI", sans-serif;
+  --pbp-font-accent:  "Caveat", "Bradley Hand", cursive; /* handwritten pull-quote */
+
+  /* Display sizes (figma shipped 64 / 44 / 22 only) */
+  --pbp-size-hero:     64px; /* Premium Pet Travel… */
+  --pbp-size-h1:       44px; /* Section headlines */
+  --pbp-size-h2:       26px;
+  --pbp-size-h3:       24px;
+  --pbp-size-body:     22px;
+  --pbp-size-body-lg:  24px;
+  --pbp-size-small:    18px;
+
+  --pbp-quote:         55px;  /* Caveat pull-quote */
+
+  /* ----------------------------------------------------------------
+     SHAPE + SPACING
+     ---------------------------------------------------------------- */
+
+  --pbp-radius-sm:   8px;   /* FAQ pills */
+  --pbp-radius-md:   12px;  /* cards, image wraps */
+  --pbp-radius-lg:   20px;  /* info cards */
+  --pbp-radius-pill: 999px; /* buttons, avatars, step dots */
+
+  --pbp-shadow-btn:  4px 6px 13px 0 rgba(0, 0, 0, 0.25);
+  --pbp-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.06);
+
+  /* Spacing follows an 8-pt base, but the figma commonly uses 16/24/32/60/80/120 */
+  --pbp-sp-1:   8px;
+  --pbp-sp-2:  16px;
+  --pbp-sp-3:  24px;
+  --pbp-sp-4:  32px;
+  --pbp-sp-5:  40px;
+  --pbp-sp-6:  60px;
+  --pbp-sp-7:  80px;
+  --pbp-sp-8: 120px;
+
+  /* Page container */
+  --pbp-container: 1280px;
+  --pbp-gutter:    80px;
+}
+
+/* ==========================================================================
+   SEMANTIC TYPE ROLES
+   ========================================================================== */
+
+.pbp-eyebrow {
+  font-family: var(--pbp-font-body);
+  font-weight: 700;
+  font-size: 24px;
+  letter-spacing: 0.2em;
+  text-transform: none; /* figma uses sentence case, tracked out */
+  color: var(--pbp-ink-brown);
+  opacity: 0.9;
+}
+
+.pbp-display-hero,
+h1.pbp {
+  font-family: var(--pbp-font-display);
+  font-weight: 700;
+  font-size: var(--pbp-size-hero);
+  line-height: 1;              /* figma uses 64px on 64px */
+  letter-spacing: -0.01em;
+  color: var(--pbp-ink);
+  opacity: 0.9;
+}
+
+.pbp-display-section,
+h2.pbp {
+  font-family: var(--pbp-font-display);
+  font-weight: 700;
+  font-size: var(--pbp-size-h1);
+  line-height: 1;
+  color: var(--pbp-ink);
+  opacity: 0.9;
+}
+
+h3.pbp {
+  font-family: var(--pbp-font-body);
+  font-weight: 700;
+  font-size: var(--pbp-size-body-lg);
+  line-height: 1;
+  color: var(--pbp-ink-brown-2);
+  opacity: 0.9;
+}
+
+p.pbp,
+.pbp-body {
+  font-family: var(--pbp-font-body);
+  font-weight: 500;
+  font-size: var(--pbp-size-body-lg);
+  line-height: 1.4;    /* figma says 100% but that only works on single lines;
+                          real multi-line copy needs breathing room */
+  color: var(--pbp-ink-brown-2);
+  opacity: 0.9;
+}
+
+.pbp-body--muted { color: var(--pbp-ink-mid); }
+
+.pbp-caption {
+  font-family: var(--pbp-font-body);
+  font-size: var(--pbp-size-body);
+  color: var(--pbp-ink-soft);
+}
+
+.pbp-quote {
+  font-family: var(--pbp-font-accent);
+  font-weight: 500;
+  font-size: var(--pbp-quote);
+  line-height: 1;
+  color: var(--pbp-ink);
+}
+
+.pbp-mono,
+.pbp-small {
+  font-family: var(--pbp-font-body);
+  font-weight: 500;
+  font-size: var(--pbp-size-small);
+  color: var(--pbp-ink-mid);
+}
+
+/* ==========================================================================
+   MINIMAL BASE — optional
+   ========================================================================== */
+
+body.pbp-page {
+  margin: 0;
+  background: var(--pbp-cream);
+  color: var(--pbp-ink-brown-2);
+  font-family: var(--pbp-font-body);
+  font-size: var(--pbp-size-body-lg);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
